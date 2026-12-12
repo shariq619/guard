@@ -382,6 +382,7 @@ export function seedState(): GuardhouseState {
   // Check calls every 2 hours through each of today's shifts.
   const checkCalls: CheckCall[] = [];
   let cc = 0;
+  let missedSeeded = false;
   for (const s of shifts.filter((x) => x.date === todayISO())) {
     const start = shiftStartMs(s);
     const end = shiftEndMs(s);
@@ -391,9 +392,11 @@ export function seedState(): GuardhouseState {
       let status: CheckCall['status'] = 'pending';
       let respondedAt: string | undefined;
       if (t < nowMs) {
-        // One missed call in the seed so the escalation flow is visible.
-        if (cc === 3) {
+        // The first past call is missed so the escalation flow is visible
+        // whatever time of day the demo is first opened.
+        if (!missedSeeded) {
           status = 'missed';
+          missedSeeded = true;
         } else {
           status = 'answered';
           respondedAt = new Date(t + 2 * 60_000).toISOString();
@@ -418,7 +421,10 @@ export function seedState(): GuardhouseState {
   ];
   scanSeed.forEach(([siteId, checkpoint, guardId, hour], i) => {
     const at = new Date(parseISODate(today).getTime() + hour * 3_600_000);
-    scans.push({ id: `sc${i + 1}`, siteId, checkpoint, guardId, at: at.toISOString() });
+    // Never seed a patrol scan from later today — it hasn't happened yet.
+    if (at.getTime() <= nowMs) {
+      scans.push({ id: `sc${i + 1}`, siteId, checkpoint, guardId, at: at.toISOString() });
+    }
   });
 
   const incidents: Incident[] = [
